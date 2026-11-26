@@ -1,0 +1,112 @@
+"use client";
+
+import React, { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Button, Card, Input } from "@/components/ui/primitives";
+import { SiteHeader } from "@/components/layout/site-header";
+
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get("redirect") || "/dashboard";
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const supabase = createClient();
+      const { error: authErr } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (authErr) {
+        setError(authErr.message);
+        return;
+      }
+      router.push(redirectTo);
+      router.refresh();
+    } catch {
+      setError("Unable to sign in. Check Supabase configuration.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card className="w-full max-w-md p-8">
+      <h1 className="font-display text-2xl font-bold text-[#101B19]">
+        Sign In to Digital Heroes
+      </h1>
+      <p className="mt-1 text-sm text-[#747A75]">
+        Access your saved designs, proofs, and order history.
+      </p>
+
+      <form onSubmit={handleLogin} className="mt-6 space-y-4">
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase text-[#747A75]">
+            Email
+          </label>
+          <Input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+          />
+        </div>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="block text-xs font-semibold uppercase text-[#747A75]">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[#658B73] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <Input
+            type="password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
+        </div>
+        {error && <p className="text-xs text-red-700">{error}</p>}
+        <Button type="submit" disabled={loading} className="w-full">
+          {loading ? "Signing in..." : "Sign In"}
+        </Button>
+      </form>
+
+      <p className="mt-6 text-center text-xs text-[#747A75]">
+        Don&apos;t have an account?{" "}
+        <Link href="/register" className="font-semibold text-[#17251F] hover:underline">
+          Create account
+        </Link>
+      </p>
+    </Card>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F7F6F2]">
+      <SiteHeader />
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
+        <Suspense fallback={<div className="text-sm text-[#747A75]">Loading...</div>}>
+          <LoginForm />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
