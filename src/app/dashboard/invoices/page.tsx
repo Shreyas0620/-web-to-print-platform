@@ -1,6 +1,7 @@
 import { requireCustomerSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { Card, Badge } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/primitives";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { formatMoney } from "@/lib/pricing/engine";
 
 export default async function CustomerInvoicesPage() {
@@ -48,9 +49,12 @@ export default async function CustomerInvoicesPage() {
                     {formatMoney(Number(inv.total_amount))}
                   </td>
                   <td className="py-3">
-                    <Badge tone="sage">
-                      {(inv.order as { payment_status?: string })?.payment_status}
-                    </Badge>
+                    <PaymentStatusBadge
+                      status={
+                        (inv.order as { payment_status?: string })
+                          ?.payment_status ?? "pending"
+                      }
+                    />
                   </td>
                 </tr>
               ))}

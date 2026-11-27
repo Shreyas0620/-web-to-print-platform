@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdminSession } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, Badge, Input, Select, Button } from "@/components/ui/primitives";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { formatMoney } from "@/lib/pricing/engine";
 
 export default async function AdminOrdersPage({
@@ -71,6 +72,7 @@ export default async function AdminOrdersPage({
                 <th className="py-2">Customer</th>
                 <th className="py-2">Division</th>
                 <th className="py-2">Stage</th>
+                <th className="py-2">Payment</th>
                 <th className="py-2">Files Unlocked</th>
                 <th className="py-2">Total</th>
                 <th className="py-2 text-right">Manage</th>
@@ -100,6 +102,9 @@ export default async function AdminOrdersPage({
                     </td>
                     <td className="py-3">
                       <Badge tone="dark">{o.status}</Badge>
+                    </td>
+                    <td className="py-3">
+                      <PaymentStatusBadge status={o.payment_status} />
                     </td>
                     <td className="py-3">
                       <Badge tone={unlocked ? "sage" : "copper"}>

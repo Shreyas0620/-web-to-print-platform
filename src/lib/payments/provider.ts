@@ -20,6 +20,7 @@ export interface CreateCheckoutSessionParams {
   totalAmount: number;
   currency: string;
   appUrl: string;
+  preferredMethod?: "stripe" | "dev_test";
 }
 
 export async function createPaymentCheckoutSession(
@@ -29,9 +30,21 @@ export async function createPaymentCheckoutSession(
   sessionId: string;
   checkoutUrl: string;
 }> {
+  // Honor explicit dev_test selection when enabled in environment
+  if (params.preferredMethod === "dev_test" && isDevTestPaymentAllowed()) {
+    const devSessionId = `dev_test_${params.orderId}`;
+    return {
+      mode: "dev_test",
+      sessionId: devSessionId,
+      checkoutUrl: `${params.appUrl}/order-success?order=${encodeURIComponent(
+        params.orderNumber
+      )}&session_id=${encodeURIComponent(devSessionId)}&dev_test=true`,
+    };
+  }
+
   const stripe = getStripeClient();
 
-  if (stripe) {
+  if (stripe && params.preferredMethod !== "dev_test") {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: params.customerEmail,
@@ -39,6 +52,12 @@ export async function createPaymentCheckoutSession(
       metadata: {
         order_id: params.orderId,
         order_number: params.orderNumber,
+      },
+      payment_intent_data: {
+        metadata: {
+          order_id: params.orderId,
+          order_number: params.orderNumber,
+        },
       },
       line_items: [
         {

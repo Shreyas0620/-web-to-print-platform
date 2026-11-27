@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { revalidatePath } from "next/cache";
 import { getStripeClient } from "@/lib/payments/provider";
-import { sendTransactionalEmail } from "@/lib/email/resend";
-import { logAuditEvent } from "@/lib/auth/session";
+import {
+  confirmOrderPayment,
+  markOrderPaymentFailed,
+} from "@/lib/payments/confirm";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,91 +32,66 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
-    const admin = createAdminClient();
-
-    if (event.type === "checkout.session.completed") {
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
       const session = event.data.object;
       const orderId = session.metadata?.order_id || session.client_reference_id;
       if (!orderId) {
         return NextResponse.json({ received: true });
       }
 
-      // Idempotency check: skip if already paid
-      const { data: existingPayment } = await admin
-        .from("payments")
-        .select("id, status")
-        .eq("provider_session_id", session.id)
-        .maybeSingle();
-
-      if (existingPayment?.status === "paid") {
-        return NextResponse.json({ received: true, idempotent: true });
+      if (
+        event.type === "checkout.session.completed" &&
+        session.payment_status !== "paid"
+      ) {
+        // Async payment methods settle via async_payment_succeeded
+        return NextResponse.json({ received: true, awaitingSettlement: true });
       }
 
-      await admin
-        .from("payments")
-        .update({
-          status: "paid",
-          provider_payment_intent_id:
-            typeof session.payment_intent === "string" ? session.payment_intent : null,
-          webhook_payload: event as unknown as Record<string, unknown>,
-          paid_at: new Date().toISOString(),
-        })
-        .eq("order_id", orderId);
+      const result = await confirmOrderPayment({
+        orderId,
+        sessionId: session.id,
+        paymentIntentId:
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : null,
+        provider: "stripe",
+        webhookPayload: event as unknown as Record<string, unknown>,
+        note: "Payment confirmed via Stripe webhook",
+      });
 
-      const { data: order } = await admin
-        .from("orders")
-        .update({ payment_status: "paid", status: "PROOF" })
-        .eq("id", orderId)
-        .select("id, order_number, customer_id, billing_details")
-        .single();
+      revalidatePath("/dashboard/orders");
+      revalidatePath("/admin/orders");
 
-      if (order) {
-        await admin.from("order_status_history").insert({
-          order_id: order.id,
-          from_status: "ORDER",
-          to_status: "PROOF",
-          note: "Payment confirmed via Stripe webhook",
-        });
+      return NextResponse.json({
+        received: true,
+        idempotent: result.alreadyPaid,
+      });
+    }
 
-        await logAuditEvent({
-          actorId: order.customer_id,
-          actorRole: "system",
-          action: "payment.confirmed",
-          entityType: "order",
-          entityId: order.id,
-          metadata: { provider: "stripe", sessionId: session.id },
-        });
-
-        const billing = (order.billing_details ?? {}) as {
-          email?: string;
-          fullName?: string;
-        };
-        if (billing.email) {
-          await sendTransactionalEmail({
-            to: billing.email,
-            type: "payment_confirmation",
-            customerName: billing.fullName || "Customer",
-            orderNumber: order.order_number,
-            details: "Your payment is confirmed and your proof is ready for review.",
-          });
-        }
-      }
-    } else if (
+    if (
       event.type === "checkout.session.expired" ||
-      event.type === "payment_intent.payment_failed"
+      event.type === "checkout.session.async_payment_failed"
     ) {
-      const obj = event.data.object as { id?: string; metadata?: { order_id?: string } };
-      const orderId = obj.metadata?.order_id;
-      if (orderId) {
-        await admin
-          .from("payments")
-          .update({ status: "failed" })
-          .eq("order_id", orderId);
-        await admin
-          .from("orders")
-          .update({ payment_status: "failed" })
-          .eq("id", orderId);
-      }
+      const session = event.data.object;
+      await markOrderPaymentFailed({
+        orderId: session.metadata?.order_id || session.client_reference_id,
+        sessionId: session.id,
+        reason: event.type,
+      });
+      revalidatePath("/dashboard/orders");
+      revalidatePath("/admin/orders");
+    } else if (event.type === "payment_intent.payment_failed") {
+      const intent = event.data.object;
+      await markOrderPaymentFailed({
+        orderId: intent.metadata?.order_id,
+        paymentIntentId: intent.id,
+        reason: intent.last_payment_error?.message || "payment_intent.payment_failed",
+      });
+      revalidatePath("/dashboard/orders");
+      revalidatePath("/admin/orders");
     }
 
     return NextResponse.json({ received: true });

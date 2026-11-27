@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAuthenticatedSession, logAuditEvent } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkoutSchema } from "@/lib/validation/schemas";
 import { calculateOrderPricing, toMillimeters } from "@/lib/pricing/engine";
 import { getBusinessPricingSettings } from "@/lib/catalog/queries";
 import { createPaymentCheckoutSession } from "@/lib/payments/provider";
+import { confirmOrderPayment } from "@/lib/payments/confirm";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { sendTransactionalEmail } from "@/lib/email/resend";
 import type { FinishingOption } from "@/types/domain";
@@ -242,9 +244,10 @@ export async function POST(req: NextRequest) {
       totalAmount: pricing.totalPayable,
       currency: settings.currency.code,
       appUrl,
+      preferredMethod: input.paymentMethod,
     });
 
-    await admin.from("payments").insert({
+    const { error: payInsertErr } = await admin.from("payments").insert({
       order_id: order.id,
       customer_id: session.userId,
       provider: paymentSession.mode,
@@ -252,24 +255,24 @@ export async function POST(req: NextRequest) {
       idempotency_key: `checkout_${order.id}`,
       amount: pricing.totalPayable,
       currency: settings.currency.code,
-      status: paymentSession.mode === "dev_test" ? "paid" : "pending",
+      status: "pending",
       is_test_mode: true,
-      paid_at: paymentSession.mode === "dev_test" ? new Date().toISOString() : null,
     });
 
-    if (paymentSession.mode === "dev_test") {
-      await admin
-        .from("orders")
-        .update({ payment_status: "paid", status: "PROOF" })
-        .eq("id", order.id);
+    if (payInsertErr) {
+      throw new Error(`Failed to record payment: ${payInsertErr.message}`);
+    }
 
-      await admin.from("order_status_history").insert({
-        order_id: order.id,
-        from_status: "ORDER",
-        to_status: "PROOF",
-        changed_by: session.userId,
+    if (paymentSession.mode === "dev_test") {
+      await confirmOrderPayment({
+        orderId: order.id,
+        sessionId: paymentSession.sessionId,
+        provider: "dev_test",
+        actorId: session.userId,
         note: "Development test payment confirmed; proof v1 ready for review",
       });
+      revalidatePath("/dashboard/orders");
+      revalidatePath("/admin/orders");
     }
 
     await logAuditEvent({

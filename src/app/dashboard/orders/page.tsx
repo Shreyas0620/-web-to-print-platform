@@ -2,8 +2,11 @@ import Link from "next/link";
 import { requireCustomerSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, Badge } from "@/components/ui/primitives";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { formatMoney } from "@/lib/pricing/engine";
 import { ReorderButton } from "@/components/dashboard/reorder-button";
+
+export const dynamic = "force-dynamic";
 
 export default async function CustomerOrdersPage() {
   const session = await requireCustomerSession();
@@ -52,11 +55,7 @@ export default async function CustomerOrdersPage() {
                       {new Date(o.created_at).toLocaleDateString()}
                     </td>
                     <td className="py-3">
-                      <Badge
-                        tone={o.payment_status === "paid" ? "sage" : "copper"}
-                      >
-                        {o.payment_status}
-                      </Badge>
+                      <PaymentStatusBadge status={o.payment_status} />
                     </td>
                     <td className="py-3">
                       <Badge tone="dark">{o.status}</Badge>

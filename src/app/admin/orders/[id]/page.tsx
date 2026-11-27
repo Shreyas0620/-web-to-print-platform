@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdminSession } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, Badge } from "@/components/ui/primitives";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { formatMoney } from "@/lib/pricing/engine";
 import { AdminOrderControls } from "@/components/admin/order-controls";
 import { Download } from "lucide-react";
@@ -68,9 +69,7 @@ export default async function AdminOrderDetailPage({
         </div>
         <div className="flex gap-2">
           <Badge tone="dark">{order.status}</Badge>
-          <Badge tone={order.payment_status === "paid" ? "sage" : "copper"}>
-            Payment: {order.payment_status}
-          </Badge>
+          <PaymentStatusBadge status={order.payment_status} />
         </div>
       </div>
 
