@@ -1,8 +1,9 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -12,6 +13,30 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const explicitRedirect = searchParams.get("redirect");
   const reason = searchParams.get("reason");
+  const verifiedParam = searchParams.get("verified");
+
+  const [showVerifiedAlert, setShowVerifiedAlert] = useState(
+    verifiedParam === "1"
+  );
+
+  useEffect(() => {
+    if (verifiedParam !== "1") return;
+    setShowVerifiedAlert(true);
+
+    // Clean query param so page refresh does not re-show the notification
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("verified");
+      window.history.replaceState({}, "", cleanUrl.toString());
+    } catch {
+      // ignore
+    }
+
+    const timer = setTimeout(() => {
+      setShowVerifiedAlert(false);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [verifiedParam]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +88,19 @@ function LoginForm() {
       <p className="mt-1 text-sm text-[#747A75]">
         Access your saved designs, proofs, and order history.
       </p>
+
+      {showVerifiedAlert && (
+        <div
+          role="status"
+          className="mt-4 flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>
+            Email verified successfully! Your account is ready. Please proceed
+            with login.
+          </span>
+        </div>
+      )}
 
       {reason === "checkout_auth_required" && (
         <div className="mt-4 rounded-md border border-[#C78952]/40 bg-[#C78952]/10 p-3 text-xs font-medium text-[#7a4b21]">

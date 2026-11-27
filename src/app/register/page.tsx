@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -18,7 +19,18 @@ function RegisterForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMsg, setResendMsg] = useState("");
   const [error, setError] = useState("");
+
+  const buildCallbackUrl = () => {
+    const callbackUrl = new URL("/auth/callback", window.location.origin);
+    callbackUrl.searchParams.set("flow", "email_verification");
+    if (redirectTo && redirectTo !== "/dashboard") {
+      callbackUrl.searchParams.set("next", redirectTo);
+    }
+    return callbackUrl.toString();
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,9 +43,7 @@ function RegisterForm() {
         password,
         options: {
           data: { full_name: fullName },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-            redirectTo
-          )}`,
+          emailRedirectTo: buildCallbackUrl(),
         },
       });
       if (authErr) {
@@ -53,6 +63,28 @@ function RegisterForm() {
     }
   };
 
+  const handleResend = async () => {
+    setResending(true);
+    setResendMsg("");
+    try {
+      const supabase = createClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: buildCallbackUrl() },
+      });
+      setResendMsg(
+        resendErr
+          ? resendErr.message
+          : "Verification email resent. Please check your inbox."
+      );
+    } catch {
+      setResendMsg("Could not resend verification email.");
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
     <Card className="w-full max-w-md p-8">
       <h1 className="font-display text-2xl font-bold text-[#101B19]">
@@ -69,9 +101,24 @@ function RegisterForm() {
       )}
 
       {done ? (
-        <div className="mt-6 rounded-md border border-[#658B73]/40 bg-[#658B73]/10 p-4 text-sm text-[#17251F]">
-          Account created! Please check your email to verify your address
-          to continue.
+        <div className="mt-6 space-y-4">
+          <div className="rounded-md border border-[#658B73]/40 bg-[#658B73]/10 p-4 text-sm text-[#17251F]">
+            Account created successfully! Please check your email and verify
+            your email address to activate your account.
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={resending}
+            onClick={() => void handleResend()}
+            className="w-full"
+          >
+            <Mail className="h-4 w-4" />
+            {resending ? "Resending..." : "Resend Verification Email"}
+          </Button>
+          {resendMsg && (
+            <p className="text-center text-xs text-[#658B73]">{resendMsg}</p>
+          )}
         </div>
       ) : (
         <form onSubmit={handleRegister} className="mt-6 space-y-4">
