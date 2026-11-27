@@ -88,6 +88,8 @@ export async function POST(req: NextRequest) {
 
     let artworkSnapshot: Record<string, unknown> = {};
     let previewDataUrl: string | null = null;
+    let uploadedProofExt: string | null = null;
+    let uploadedSourcePath: string | null = null;
     if (input.designId) {
       const { data: design } = await admin
         .from("designs")
@@ -119,6 +121,13 @@ export async function POST(req: NextRequest) {
           storagePath: uploaded.storage_path,
           sha256: uploaded.sha256_hash,
         };
+        if (
+          uploaded.file_extension === "png" ||
+          uploaded.file_extension === "pdf"
+        ) {
+          uploadedProofExt = uploaded.file_extension;
+          uploadedSourcePath = uploaded.storage_path;
+        }
       }
     }
 
@@ -126,6 +135,31 @@ export async function POST(req: NextRequest) {
       .randomBytes(2)
       .toString("hex")
       .toUpperCase()}`;
+
+    let proofStoragePath: string | null = null;
+    if (uploadedSourcePath && uploadedProofExt) {
+      try {
+        const { data: downloaded } = await admin.storage
+          .from("customer-artwork")
+          .download(uploadedSourcePath);
+        if (downloaded) {
+          const buf = Buffer.from(await downloaded.arrayBuffer());
+          const destPath = `${session.userId}/${orderNumber}_v1.${uploadedProofExt}`;
+          const { error: copyErr } = await admin.storage
+            .from("proofs")
+            .upload(destPath, buf, {
+              contentType:
+                uploadedProofExt === "pdf" ? "application/pdf" : "image/png",
+              upsert: false,
+            });
+          if (!copyErr) {
+            proofStoragePath = destPath;
+          }
+        }
+      } catch (copyEx) {
+        console.error("[api/checkout] proof copy warning:", copyEx);
+      }
+    }
 
     const { data: order, error: orderErr } = await admin
       .from("orders")
@@ -195,6 +229,7 @@ export async function POST(req: NextRequest) {
       customer_id: session.userId,
       version_number: 1,
       status: "pending_review",
+      preview_storage_path: proofStoragePath,
       preview_data_url: previewDataUrl,
       artwork_hash: artworkHash,
       created_by: session.userId,

@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, MessageSquareWarning, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MessageSquareWarning,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { Button, Badge, Card } from "@/components/ui/primitives";
 
 interface ProofRecord {
@@ -10,17 +19,90 @@ interface ProofRecord {
   order_id: string;
   version_number: number;
   status: string;
+  preview_storage_path?: string | null;
   preview_data_url: string | null;
   admin_notes: string | null;
   created_at: string;
 }
 
-export function ProofActionsPanel({ proof }: { proof: ProofRecord }) {
+export function ProofActionsPanel({
+  proof,
+  orderNumber,
+}: {
+  proof: ProofRecord;
+  orderNumber?: string;
+}) {
   const router = useRouter();
   const [zoom, setZoom] = useState(1);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(
+    proof.preview_data_url
+  );
+  const [fileType, setFileType] = useState<"image" | "pdf" | null>(
+    proof.preview_data_url
+      ? proof.preview_data_url.startsWith("data:application/pdf")
+        ? "pdf"
+        : "image"
+      : null
+  );
+  const [loadingPreview, setLoadingPreview] = useState<boolean>(
+    Boolean(proof.preview_storage_path && !proof.preview_data_url)
+  );
+  const [previewError, setPreviewError] = useState<string>("");
+
+  useEffect(() => {
+    if (!proof.preview_storage_path && !proof.preview_data_url) {
+      setLoadingPreview(false);
+      setPreviewUrl(null);
+      setFileType(null);
+      return;
+    }
+
+    if (proof.preview_data_url && !proof.preview_storage_path) {
+      setLoadingPreview(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingPreview(true);
+    setPreviewError("");
+
+    fetch(`/api/orders/${proof.order_id}/proofs/${proof.id}/preview`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load proof file.");
+        }
+        if (!cancelled) {
+          if (data.available && data.url) {
+            setPreviewUrl(data.url);
+            setFileType(data.fileType === "pdf" ? "pdf" : "image");
+          } else {
+            setPreviewUrl(null);
+            setFileType(null);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPreviewError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load proof preview."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreview(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [proof.id, proof.order_id, proof.preview_storage_path, proof.preview_data_url]);
 
   const submitDecision = async (
     decision: "approved" | "revision_requested"
@@ -51,8 +133,13 @@ export function ProofActionsPanel({ proof }: { proof: ProofRecord }) {
 
   return (
     <Card className="p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E7E0] pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {orderNumber && (
+            <span className="font-mono text-xs font-semibold text-[#747A75]">
+              {orderNumber}
+            </span>
+          )}
           <span className="font-display text-base font-bold text-[#101B19]">
             Proof Version v{proof.version_number}
           </span>
@@ -74,39 +161,90 @@ export function ProofActionsPanel({ proof }: { proof: ProofRecord }) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setZoom((z) => Math.max(0.75, z - 0.25))}
+            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+            aria-label="Zoom out"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </Button>
-          <span className="text-xs font-mono">{Math.round(zoom * 100)}%</span>
+          <span className="min-w-12 text-center text-xs font-mono">
+            {Math.round(zoom * 100)}%
+          </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))}
+            onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))))}
+            aria-label="Zoom in"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </Button>
+          {previewUrl && fileType === "pdf" && (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-[#E7E7E0] bg-white px-2.5 text-xs font-medium text-[#17251F] hover:border-[#17251F]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Open PDF
+            </a>
+          )}
         </div>
       </div>
 
-      <div className="overflow-auto rounded border border-[#E7E7E0] bg-[#F7F6F2] p-4 flex justify-center">
-        {proof.preview_data_url ? (
-          <img
-            src={proof.preview_data_url}
-            alt={`Proof v${proof.version_number}`}
-            style={{ transform: `scale(${zoom})`, transformOrigin: "center" }}
-            className="max-h-72 object-contain transition-transform"
-          />
+      {/* Main Artwork / PDF Preview Container */}
+      <div className="relative min-h-[280px] overflow-auto rounded-md border border-[#E7E7E0] bg-[#F7F6F2] p-4 flex items-center justify-center">
+        {loadingPreview ? (
+          <div className="flex flex-col items-center gap-2 py-12 text-xs text-[#747A75]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#658B73]" />
+            <span>Loading proof artwork...</span>
+          </div>
+        ) : previewError ? (
+          <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-red-700">
+            <AlertCircle className="h-6 w-6" />
+            <span>{previewError}</span>
+          </div>
+        ) : !previewUrl ? (
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-xs text-[#747A75]">
+            <FileText className="h-6 w-6 text-[#747A75]/60" />
+            <span className="font-medium text-[#17251F]">
+              Proof not available yet.
+            </span>
+            <span>
+              Our production team will upload Proof v{proof.version_number}{" "}
+              shortly.
+            </span>
+          </div>
+        ) : fileType === "pdf" ? (
+          <div
+            className="w-full overflow-hidden rounded border border-[#E7E7E0] bg-white"
+            style={{ height: `${Math.round(440 * zoom)}px` }}
+          >
+            <iframe
+              src={previewUrl}
+              title={`Proof v${proof.version_number} PDF`}
+              className="h-full w-full"
+            />
+          </div>
         ) : (
-          <div className="py-12 text-xs text-[#747A75]">
-            Proof v{proof.version_number} preview attached to order record.
+          <div className="flex items-center justify-center overflow-auto w-full">
+            <img
+              src={previewUrl}
+              alt={`Proof v${proof.version_number}`}
+              onError={() =>
+                setPreviewError("Could not render proof image file.")
+              }
+              style={{
+                transform: `scale(${zoom})`,
+                transformOrigin: "center center",
+              }}
+              className="max-h-[460px] w-auto max-w-full object-contain transition-transform duration-150 shadow-sm bg-white"
+            />
           </div>
         )}
       </div>
 
       {proof.admin_notes && (
-        <p className="text-xs text-[#747A75]">
+        <p className="rounded bg-[#F7F6F2] px-3 py-2 text-xs text-[#17251F]">
           <strong>Production Note:</strong> {proof.admin_notes}
         </p>
       )}
@@ -117,7 +255,7 @@ export function ProofActionsPanel({ proof }: { proof: ProofRecord }) {
             rows={2}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Optional approval note or required revision comments..."
+            placeholder="Optional approval note, or required revision comments if requesting changes..."
             className="w-full rounded-md border border-[#E7E7E0] p-2.5 text-xs focus:border-[#17251F] focus:outline-none"
           />
           {error && <p className="text-xs text-red-700">{error}</p>}

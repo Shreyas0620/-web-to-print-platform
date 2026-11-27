@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { requireCustomerSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Card, Badge } from "@/components/ui/primitives";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { formatMoney } from "@/lib/pricing/engine";
 import { ProofActionsPanel } from "@/components/dashboard/proof-actions";
 import { ReorderButton } from "@/components/dashboard/reorder-button";
 import { PIPELINE_SEQUENCE } from "@/lib/orders/pipeline";
+
+export const dynamic = "force-dynamic";
 
 export default async function CustomerOrderDetailPage({
   params,
@@ -40,6 +43,7 @@ export default async function CustomerOrderDetailPage({
     order_id: string;
     version_number: number;
     status: string;
+    preview_storage_path: string | null;
     preview_data_url: string | null;
     admin_notes: string | null;
     created_at: string;
@@ -68,6 +72,7 @@ export default async function CustomerOrderDetailPage({
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          <PaymentStatusBadge status={order.payment_status} />
           <Badge tone="dark">{order.status}</Badge>
           <ReorderButton orderId={order.id} />
         </div>
@@ -102,7 +107,11 @@ export default async function CustomerOrderDetailPage({
             Versioned Proofs
           </h2>
           {proofs.map((p) => (
-            <ProofActionsPanel key={p.id} proof={p} />
+            <ProofActionsPanel
+              key={p.id}
+              proof={p}
+              orderNumber={order.order_number}
+            />
           ))}
         </div>
 

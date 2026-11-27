@@ -19,6 +19,7 @@ export function AdminOrderControls({
   const [nextStatus, setNextStatus] = useState<string>(currentStatus);
   const [note, setNote] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -75,10 +76,14 @@ export function AdminOrderControls({
     setMsg("");
     setErr("");
     try {
+      const form = new FormData();
+      form.append("adminNotes", adminNotes);
+      if (proofFile) {
+        form.append("file", proofFile);
+      }
       const res = await fetch(`/api/admin/orders/${orderId}/proofs`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ adminNotes }),
+        body: form,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -87,6 +92,7 @@ export function AdminOrderControls({
       }
       setMsg(`Issued Proof v${data.proof?.version_number}.`);
       setAdminNotes("");
+      setProofFile(null);
       router.refresh();
     } catch {
       setErr("Network error.");
@@ -135,13 +141,19 @@ export function AdminOrderControls({
             : "Production Locked (Proof Unapproved)"}
         </Button>
 
-        <div className="flex flex-1 items-center gap-2">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <input
+            type="file"
+            accept=".png,.jpg,.jpeg,.pdf"
+            onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+            className="text-xs text-[#747A75] file:mr-2 file:rounded file:border file:border-[#E7E7E0] file:bg-[#F7F6F2] file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#17251F]"
+          />
           <input
             type="text"
             value={adminNotes}
             onChange={(e) => setAdminNotes(e.target.value)}
-            placeholder="Revised proof note..."
-            className="h-10 flex-1 rounded-md border border-[#E7E7E0] px-3 text-sm"
+            placeholder="Proof version note..."
+            className="h-10 min-w-44 flex-1 rounded-md border border-[#E7E7E0] px-3 text-sm"
           />
           <Button
             type="button"
@@ -149,7 +161,7 @@ export function AdminOrderControls({
             disabled={busy}
             onClick={handleIssueNewProof}
           >
-            <PlusCircle className="h-4 w-4" /> Issue Revised Proof
+            <PlusCircle className="h-4 w-4" /> Upload & Issue Proof
           </Button>
         </div>
       </div>

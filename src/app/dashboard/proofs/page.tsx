@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/primitives";
 import { ProofActionsPanel } from "@/components/dashboard/proof-actions";
 
+export const dynamic = "force-dynamic";
+
 export default async function CustomerProofsPage() {
   const session = await requireCustomerSession();
   const supabase = await createClient();
@@ -32,7 +34,10 @@ export default async function CustomerProofsPage() {
                 {(p.order as { order_number?: string })?.order_number}
               </Link>
             </div>
-            <ProofActionsPanel proof={p} />
+            <ProofActionsPanel
+              proof={p}
+              orderNumber={(p.order as { order_number?: string })?.order_number}
+            />
           </div>
         ))}
         {(proofs ?? []).length === 0 && (
