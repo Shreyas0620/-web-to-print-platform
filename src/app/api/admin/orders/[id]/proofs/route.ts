@@ -154,6 +154,14 @@ export async function POST(
       return NextResponse.json({ error: "Failed to create proof" }, { status: 500 });
     }
 
+    await admin.from("notifications").insert({
+      user_id: order.customer_id,
+      type: "proof_ready",
+      title: `Proof v${nextVersion} Ready`,
+      message: `Proof v${nextVersion} for order ${order.order_number} is ready for your review.`,
+      link: `/dashboard/orders/${orderId}`,
+    });
+
     await logAuditEvent({
       actorId: session.userId,
       actorRole: "admin",

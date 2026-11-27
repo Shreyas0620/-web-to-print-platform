@@ -2,8 +2,14 @@
 
 import React, { useState } from "react";
 import { FileUp, Table2, CheckCircle2 } from "lucide-react";
-import { Button, Card, Badge } from "@/components/ui/primitives";
+import { Button, Card, Badge, Select } from "@/components/ui/primitives";
 import { useCart } from "@/components/providers/cart-provider";
+
+const TEMPLATE_PLACEHOLDERS = [
+  { key: "bib_number", label: "Bib / Plate Number ({{bib_number}})" },
+  { key: "name", label: "Participant Name ({{name}})" },
+  { key: "category", label: "Race Category ({{category}})" },
+];
 
 export function ArtworkUploader({
   productId,
@@ -30,6 +36,8 @@ export function ArtworkUploader({
     validCount: number;
     invalidCount: number;
   } | null>(null);
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
+  const [mappingSaved, setMappingSaved] = useState(false);
   const [csvError, setCsvError] = useState("");
 
   const handleArtworkFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -70,6 +78,7 @@ export function ArtworkUploader({
     if (!file) return;
     setCsvUploading(true);
     setCsvError("");
+    setMappingSaved(false);
 
     try {
       const form = new FormData();
@@ -84,9 +93,20 @@ export function ArtworkUploader({
         setCsvError(data.error || "CSV validation failed.");
         return;
       }
+
+      const headers: string[] = data.headers ?? [];
+      const autoMap: Record<string, string> = {};
+      for (const ph of TEMPLATE_PLACEHOLDERS) {
+        const match = headers.find(
+          (h) => h.toLowerCase() === ph.key.toLowerCase()
+        );
+        if (match) autoMap[ph.key] = match;
+      }
+      setColumnMapping(autoMap);
+
       setCsvResult({
         jobId: data.job.id,
-        headers: data.headers,
+        headers,
         previewRows: data.previewRows,
         validCount: data.validCount,
         invalidCount: data.invalidRows?.length ?? 0,
@@ -101,6 +121,22 @@ export function ArtworkUploader({
       setCsvError("Failed to upload CSV.");
     } finally {
       setCsvUploading(false);
+    }
+  };
+
+  const handleSaveMapping = async () => {
+    if (!csvResult) return;
+    setMappingSaved(false);
+    const res = await fetch("/api/csv-merge", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jobId: csvResult.jobId,
+        columnMapping,
+      }),
+    });
+    if (res.ok) {
+      setMappingSaved(true);
     }
   };
 
@@ -146,7 +182,7 @@ export function ArtworkUploader({
             <Badge tone="copper">Bulk Merge</Badge>
           </div>
           <p className="text-xs text-[#747A75]">
-            Upload a CSV (e.g. <code>bib_number,name,category</code>) to
+            Upload a CSV and map its columns to artwork placeholders to
             auto-generate one print file per row with shrink-to-fit text.
           </p>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-[#E7E7E0] bg-[#F7F6F2] px-4 text-xs font-semibold text-[#17251F] hover:border-[#17251F]">
@@ -161,11 +197,62 @@ export function ArtworkUploader({
           </label>
           {csvError && <p className="text-xs text-red-700">{csvError}</p>}
           {csvResult && (
-            <div className="space-y-2 text-xs">
+            <div className="space-y-3 text-xs">
               <div className="rounded border border-[#658B73]/40 bg-[#658B73]/10 p-2.5 text-[#17251F]">
                 Parsed <strong>{csvResult.validCount}</strong> valid rows (
                 {csvResult.invalidCount} invalid).
               </div>
+
+              {/* Manual Column Mapping Dropdowns */}
+              <div className="space-y-2 rounded border border-[#E7E7E0] bg-[#F7F6F2] p-3">
+                <div className="font-semibold text-[#101B19]">
+                  Map CSV Columns to Artwork Placeholders
+                </div>
+                {TEMPLATE_PLACEHOLDERS.map((ph) => (
+                  <div
+                    key={ph.key}
+                    className="grid grid-cols-2 items-center gap-2"
+                  >
+                    <span className="text-[11px] text-[#747A75]">
+                      {ph.label}
+                    </span>
+                    <Select
+                      value={columnMapping[ph.key] || ""}
+                      onChange={(e) => {
+                        setMappingSaved(false);
+                        setColumnMapping((prev) => ({
+                          ...prev,
+                          [ph.key]: e.target.value,
+                        }));
+                      }}
+                      className="h-8 text-xs"
+                    >
+                      <option value="">-- Unmapped --</option>
+                      {csvResult.headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                ))}
+                <div className="flex items-center gap-3 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleSaveMapping()}
+                  >
+                    Save Column Mapping
+                  </Button>
+                  {mappingSaved && (
+                    <span className="text-[11px] font-semibold text-[#658B73]">
+                      Mapping saved
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="max-h-28 overflow-auto rounded border border-[#E7E7E0]">
                 <table className="w-full text-left text-[11px]">
                   <thead className="bg-[#F7F6F2]">

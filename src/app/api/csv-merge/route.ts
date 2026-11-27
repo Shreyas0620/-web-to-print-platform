@@ -107,3 +107,47 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await getAuthenticatedSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const jobId = typeof body.jobId === "string" ? body.jobId : "";
+    const columnMapping =
+      body.columnMapping && typeof body.columnMapping === "object"
+        ? body.columnMapping
+        : null;
+
+    if (!jobId || !columnMapping) {
+      return NextResponse.json(
+        { error: "jobId and columnMapping are required" },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const { data: updated, error } = await admin
+      .from("variable_data_jobs")
+      .update({ column_mapping: columnMapping })
+      .eq("id", jobId)
+      .eq("customer_id", session.userId)
+      .select("id, column_mapping")
+      .maybeSingle();
+
+    if (error || !updated) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ job: updated });
+  } catch (err) {
+    console.error("[api/csv-merge PATCH]", err);
+    return NextResponse.json(
+      { error: "Failed to save column mapping" },
+      { status: 500 }
+    );
+  }
+}

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 interface NavItem {
   href: string;
@@ -221,6 +222,7 @@ export function DashboardShell({
             )}
           </div>
           <div className="flex items-center gap-3">
+            <NotificationBell dark={isAdminMode} />
             {isAdmin && (
               <Link
                 href={isAdminMode ? "/dashboard" : "/admin"}

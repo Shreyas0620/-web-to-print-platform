@@ -38,6 +38,7 @@ export default async function AdminProductsPage() {
                 <th className="py-2">Base Price</th>
                 <th className="py-2">Bounds (mm)</th>
                 <th className="py-2">Status</th>
+                <th className="py-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -55,6 +56,14 @@ export default async function AdminProductsPage() {
                     <Badge tone={p.is_active ? "sage" : "neutral"}>
                       {p.is_active ? "Active" : "Inactive"}
                     </Badge>
+                  </td>
+                  <td className="py-3 text-right">
+                    <Link
+                      href={`/admin/products/${p.id}`}
+                      className="rounded border border-[#E7E7E0] px-2.5 py-1 text-xs font-semibold text-[#17251F] hover:border-[#17251F]"
+                    >
+                      Edit
+                    </Link>
                   </td>
                 </tr>
               ))}

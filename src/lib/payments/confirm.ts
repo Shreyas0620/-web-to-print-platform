@@ -88,6 +88,14 @@ export async function confirmOrderPayment(
     });
   }
 
+  await admin.from("notifications").insert({
+    user_id: updatedOrder.customer_id,
+    type: "payment_confirmed",
+    title: `Payment Confirmed (${updatedOrder.order_number})`,
+    message: "Your payment is confirmed and Proof v1 is ready for review.",
+    link: `/dashboard/orders/${updatedOrder.id}`,
+  });
+
   await logAuditEvent({
     actorId: params.actorId ?? updatedOrder.customer_id,
     actorRole: params.actorId ? "customer" : "system",

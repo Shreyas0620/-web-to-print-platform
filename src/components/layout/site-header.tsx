@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Menu, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/components/providers/cart-provider";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils";
 
 const DIVISIONS = [
@@ -123,6 +124,7 @@ export function SiteHeader({
 
         {/* Actions */}
         <div className="hidden items-center gap-3 md:flex">
+          {isAuthenticated && <NotificationBell />}
           <Link
             href="/checkout"
             aria-label="Order Draft"

@@ -69,6 +69,14 @@ export async function POST(
       note: parsed.data.note ?? null,
     });
 
+    await admin.from("notifications").insert({
+      user_id: order.customer_id,
+      type: "order_status",
+      title: `Order ${order.order_number} Updated`,
+      message: `Your order has moved to ${parsed.data.toStatus}.`,
+      link: `/dashboard/orders/${orderId}`,
+    });
+
     await logAuditEvent({
       actorId: session.userId,
       actorRole: "admin",
