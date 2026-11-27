@@ -8,16 +8,32 @@ import { ReorderButton } from "@/components/dashboard/reorder-button";
 
 export const dynamic = "force-dynamic";
 
-export default async function CustomerOrdersPage() {
+export default async function CustomerOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const pageSize = 15;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
   const session = await requireCustomerSession();
   const supabase = await createClient();
 
-  const { data: orders } = await supabase
+  const { data: orders, count } = await supabase
     .from("orders")
-    .select("*, items:order_items(product_name, quantity)")
+    .select(
+      "id, order_number, status, payment_status, total_amount, created_at, items:order_items(product_name, quantity)",
+      { count: "exact" }
+    )
     .eq("customer_id", session.userId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .range(from, to);
+
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
     <div className="space-y-6">
@@ -83,6 +99,31 @@ export default async function CustomerOrdersPage() {
             </p>
           )}
         </div>
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between border-t border-[#E7E7E0] pt-4 text-xs text-[#747A75]">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/dashboard/orders?page=${page - 1}`}
+                  className="rounded border border-[#E7E7E0] px-3 py-1 font-semibold text-[#17251F]"
+                >
+                  Previous
+                </Link>
+              )}
+              {page < totalPages && (
+                <Link
+                  href={`/dashboard/orders?page=${page + 1}`}
+                  className="rounded border border-[#E7E7E0] px-3 py-1 font-semibold text-[#17251F]"
+                >
+                  Next
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

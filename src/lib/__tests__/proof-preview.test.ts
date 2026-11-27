@@ -118,4 +118,39 @@ describe("ProofActionsPanel", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("defers loading historical proofs until user clicks Load Preview", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        available: true,
+        url: "https://example.supabase.co/storage/v1/object/sign/proofs/v1.png",
+        fileType: "image",
+      }),
+    });
+    global.fetch = fetchSpy as unknown as typeof fetch;
+
+    render(
+      React.createElement(ProofActionsPanel, {
+        defaultExpanded: false,
+        proof: {
+          id: "p5",
+          order_id: "o5",
+          version_number: 1,
+          status: "superseded",
+          preview_storage_path: "user/DH-1005_v1.png",
+          preview_data_url: null,
+          admin_notes: null,
+          created_at: new Date().toISOString(),
+        },
+      })
+    );
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Load Proof v1 Preview"));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  });
 });

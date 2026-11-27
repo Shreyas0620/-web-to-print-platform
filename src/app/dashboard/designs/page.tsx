@@ -36,6 +36,8 @@ export default async function CustomerDesignsPage() {
                 <img
                   src={d.preview_data_url}
                   alt={d.title}
+                  loading="lazy"
+                  decoding="async"
                   className="max-h-full object-contain"
                 />
               ) : (

@@ -55,6 +55,8 @@ export default async function HomePage() {
                     <img
                       src={item.image_url}
                       alt={item.title}
+                      loading="lazy"
+                      decoding="async"
                       className="h-44 w-full object-cover"
                     />
                     <div className="p-4">

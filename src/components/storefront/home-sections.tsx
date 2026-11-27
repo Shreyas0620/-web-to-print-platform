@@ -144,6 +144,8 @@ export function HeroSection() {
               <img
                 src="https://images.unsplash.com/photo-1611532736597-de2d4265fba3?auto=format&fit=crop&w=700&q=80"
                 alt="Precision die-cut labels and stickers"
+                loading="eager"
+                decoding="async"
                 className="h-52 w-full object-cover"
               />
               <div className="p-3 text-xs font-medium text-[#17251F]">
@@ -225,6 +227,8 @@ export function DivisionsGrid({ divisions }: { divisions: Division[] }) {
                   "https://images.unsplash.com/photo-1611532736597-de2d4265fba3?auto=format&fit=crop&w=800&q=80"
                 }
                 alt={div.name}
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             </div>

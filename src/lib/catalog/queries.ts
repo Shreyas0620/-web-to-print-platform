@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_DISCOUNT_TIERS } from "@/lib/pricing/engine";
 import type {
@@ -27,7 +28,7 @@ function hasSupabaseConfig(): boolean {
   );
 }
 
-export async function getDivisions(): Promise<Division[]> {
+export const getDivisions = cache(async (): Promise<Division[]> => {
   if (!hasSupabaseConfig()) return [];
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -41,9 +42,13 @@ export async function getDivisions(): Promise<Division[]> {
     return [];
   }
   return (data ?? []) as Division[];
-}
+});
 
-export async function getProducts(divisionSlug?: string): Promise<Product[]> {
+export async function getProducts(
+  divisionSlug?: string,
+  page = 1,
+  pageSize = 12
+): Promise<Product[]> {
   if (!hasSupabaseConfig()) return [];
   const supabase = await createClient();
 
@@ -71,7 +76,9 @@ export async function getProducts(divisionSlug?: string): Promise<Product[]> {
     }
   }
 
-  const { data, error } = await query;
+  const from = Math.max(0, (page - 1) * pageSize);
+  const to = from + pageSize - 1;
+  const { data, error } = await query.range(from, to);
   if (error) {
     console.error("[getProducts]", error.message);
     return [];
@@ -102,34 +109,36 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   return data as unknown as Product;
 }
 
-export async function getBusinessPricingSettings(): Promise<BusinessPricingSettings> {
-  if (!hasSupabaseConfig()) return DEFAULT_BUSINESS_SETTINGS;
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("business_settings")
-    .select("setting_key, setting_value")
-    .in("setting_key", [
-      "currency_config",
-      "tax_config",
-      "volume_discount_tiers",
-    ]);
+export const getBusinessPricingSettings = cache(
+  async (): Promise<BusinessPricingSettings> => {
+    if (!hasSupabaseConfig()) return DEFAULT_BUSINESS_SETTINGS;
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("business_settings")
+      .select("setting_key, setting_value")
+      .in("setting_key", [
+        "currency_config",
+        "tax_config",
+        "volume_discount_tiers",
+      ]);
 
-  if (error || !data) {
-    return DEFAULT_BUSINESS_SETTINGS;
+    if (error || !data) {
+      return DEFAULT_BUSINESS_SETTINGS;
+    }
+
+    const map = new Map(data.map((r) => [r.setting_key, r.setting_value]));
+    return {
+      currency:
+        (map.get("currency_config") as CurrencyConfig) ??
+        DEFAULT_BUSINESS_SETTINGS.currency,
+      tax:
+        (map.get("tax_config") as TaxConfig) ?? DEFAULT_BUSINESS_SETTINGS.tax,
+      discountTiers:
+        (map.get("volume_discount_tiers") as VolumeDiscountTier[]) ??
+        DEFAULT_BUSINESS_SETTINGS.discountTiers,
+    };
   }
-
-  const map = new Map(data.map((r) => [r.setting_key, r.setting_value]));
-  return {
-    currency:
-      (map.get("currency_config") as CurrencyConfig) ??
-      DEFAULT_BUSINESS_SETTINGS.currency,
-    tax:
-      (map.get("tax_config") as TaxConfig) ?? DEFAULT_BUSINESS_SETTINGS.tax,
-    discountTiers:
-      (map.get("volume_discount_tiers") as VolumeDiscountTier[]) ??
-      DEFAULT_BUSINESS_SETTINGS.discountTiers,
-  };
-}
+);
 
 export async function getGalleryItems(featuredOnly = false) {
   if (!hasSupabaseConfig()) return [];

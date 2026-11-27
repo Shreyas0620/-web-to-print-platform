@@ -106,11 +106,12 @@ export default async function CustomerOrderDetailPage({
           <h2 className="font-display text-lg font-bold text-[#101B19]">
             Versioned Proofs
           </h2>
-          {proofs.map((p) => (
+          {proofs.map((p, idx) => (
             <ProofActionsPanel
               key={p.id}
               proof={p}
               orderNumber={order.order_number}
+              defaultExpanded={idx === 0}
             />
           ))}
         </div>

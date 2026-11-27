@@ -28,11 +28,14 @@ interface ProofRecord {
 export function ProofActionsPanel({
   proof,
   orderNumber,
+  defaultExpanded = true,
 }: {
   proof: ProofRecord;
   orderNumber?: string;
+  defaultExpanded?: boolean;
 }) {
   const router = useRouter();
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [zoom, setZoom] = useState(1);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +57,10 @@ export function ProofActionsPanel({
   const [previewError, setPreviewError] = useState<string>("");
 
   useEffect(() => {
+    if (!expanded) {
+      return;
+    }
+
     if (!proof.preview_storage_path && !proof.preview_data_url) {
       setLoadingPreview(false);
       setPreviewUrl(null);
@@ -66,43 +73,46 @@ export function ProofActionsPanel({
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
     setLoadingPreview(true);
     setPreviewError("");
 
-    fetch(`/api/orders/${proof.order_id}/proofs/${proof.id}/preview`)
+    fetch(`/api/orders/${proof.order_id}/proofs/${proof.id}/preview`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || "Failed to load proof file.");
         }
-        if (!cancelled) {
-          if (data.available && data.url) {
-            setPreviewUrl(data.url);
-            setFileType(data.fileType === "pdf" ? "pdf" : "image");
-          } else {
-            setPreviewUrl(null);
-            setFileType(null);
-          }
+        if (data.available && data.url) {
+          setPreviewUrl(data.url);
+          setFileType(data.fileType === "pdf" ? "pdf" : "image");
+        } else {
+          setPreviewUrl(null);
+          setFileType(null);
         }
       })
       .catch((err) => {
-        if (!cancelled) {
-          setPreviewError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load proof preview."
-          );
-        }
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setPreviewError(
+          err instanceof Error ? err.message : "Unable to load proof preview."
+        );
       })
       .finally(() => {
-        if (!cancelled) setLoadingPreview(false);
+        if (!controller.signal.aborted) setLoadingPreview(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [proof.id, proof.order_id, proof.preview_storage_path, proof.preview_data_url]);
+  }, [
+    expanded,
+    proof.id,
+    proof.order_id,
+    proof.preview_storage_path,
+    proof.preview_data_url,
+  ]);
 
   const submitDecision = async (
     decision: "approved" | "revision_requested"
@@ -192,6 +202,22 @@ export function ProofActionsPanel({
       </div>
 
       {/* Main Artwork / PDF Preview Container */}
+      {!expanded ? (
+        <div className="flex items-center justify-between rounded-md border border-dashed border-[#E7E7E0] bg-[#F7F6F2] p-4 text-xs text-[#747A75]">
+          <span>
+            Historical proof version (v{proof.version_number}) deferred to save
+            bandwidth.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setExpanded(true)}
+          >
+            Load Proof v{proof.version_number} Preview
+          </Button>
+        </div>
+      ) : (
       <div className="relative min-h-[280px] overflow-auto rounded-md border border-[#E7E7E0] bg-[#F7F6F2] p-4 flex items-center justify-center">
         {loadingPreview ? (
           <div className="flex flex-col items-center gap-2 py-12 text-xs text-[#747A75]">
@@ -242,6 +268,7 @@ export function ProofActionsPanel({
           </div>
         )}
       </div>
+      )}
 
       {proof.admin_notes && (
         <p className="rounded bg-[#F7F6F2] px-3 py-2 text-xs text-[#17251F]">

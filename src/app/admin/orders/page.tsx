@@ -8,16 +8,22 @@ import { formatMoney } from "@/lib/pricing/engine";
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
 }) {
   await requireAdminSession();
-  const { q, status } = await searchParams;
+  const { q, status, page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const pageSize = 20;
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
   const admin = createAdminClient();
 
   let query = admin
     .from("orders")
     .select(
-      "*, division:divisions(name), customer:profiles(full_name, email), proofs(status)"
+      "id, order_number, status, payment_status, total_amount, created_at, division:divisions(name), customer:profiles(full_name, email), proofs(status)",
+      { count: "exact" }
     )
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
@@ -29,7 +35,8 @@ export default async function AdminOrdersPage({
     query = query.ilike("order_number", `%${q.trim()}%`);
   }
 
-  const { data: orders } = await query;
+  const { data: orders, count } = await query.range(from, to);
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
     <div className="space-y-6">
@@ -128,6 +135,31 @@ export default async function AdminOrdersPage({
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between border-t border-[#E7E7E0] pt-4 text-xs text-[#747A75]">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              {page > 1 && (
+                <Link
+                  href={`/admin/orders?page=${page - 1}${q ? `&q=${encodeURIComponent(q)}` : ""}${status ? `&status=${encodeURIComponent(status)}` : ""}`}
+                  className="rounded border border-[#E7E7E0] px-3 py-1 font-semibold text-[#17251F]"
+                >
+                  Previous
+                </Link>
+              )}
+              {page < totalPages && (
+                <Link
+                  href={`/admin/orders?page=${page + 1}${q ? `&q=${encodeURIComponent(q)}` : ""}${status ? `&status=${encodeURIComponent(status)}` : ""}`}
+                  className="rounded border border-[#E7E7E0] px-3 py-1 font-semibold text-[#17251F]"
+                >
+                  Next
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

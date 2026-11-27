@@ -1,8 +1,22 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ArtworkUploader } from "@/components/designer/artwork-uploader";
 import type { CanvasDocument, Product } from "@/types/domain";
+
+const ArtworkUploader = dynamic(
+  () =>
+    import("@/components/designer/artwork-uploader").then(
+      (mod) => mod.ArtworkUploader
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-44 rounded-lg border border-[#E7E7E0] bg-white p-6 text-xs text-[#747A75]">
+        Loading upload &amp; CSV merge tools...
+      </div>
+    ),
+  }
+);
 
 const FabricDesigner = dynamic(
   () =>
