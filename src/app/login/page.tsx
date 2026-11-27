@@ -11,6 +11,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const explicitRedirect = searchParams.get("redirect");
+  const reason = searchParams.get("reason");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +64,12 @@ function LoginForm() {
         Access your saved designs, proofs, and order history.
       </p>
 
+      {reason === "checkout_auth_required" && (
+        <div className="mt-4 rounded-md border border-[#C78952]/40 bg-[#C78952]/10 p-3 text-xs font-medium text-[#7a4b21]">
+          Please sign in or create an account to continue with checkout.
+        </div>
+      )}
+
       <form onSubmit={handleLogin} className="mt-6 space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase text-[#747A75]">
@@ -104,7 +111,16 @@ function LoginForm() {
 
       <p className="mt-6 text-center text-xs text-[#747A75]">
         Don&apos;t have an account?{" "}
-        <Link href="/register" className="font-semibold text-[#17251F] hover:underline">
+        <Link
+          href={
+            explicitRedirect
+              ? `/register?redirect=${encodeURIComponent(explicitRedirect)}${
+                  reason ? `&reason=${encodeURIComponent(reason)}` : ""
+                }`
+              : "/register"
+          }
+          className="font-semibold text-[#17251F] hover:underline"
+        >
           Create account
         </Link>
       </p>

@@ -36,7 +36,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
+      const raw =
+        localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
         setItemState(JSON.parse(raw) as CartDraftItem);
       }
@@ -49,8 +50,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItemState(next);
     try {
       if (next) {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        const serialized = JSON.stringify(next);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        sessionStorage.setItem(STORAGE_KEY, serialized);
       } else {
+        localStorage.removeItem(STORAGE_KEY);
         sessionStorage.removeItem(STORAGE_KEY);
       }
     } catch {

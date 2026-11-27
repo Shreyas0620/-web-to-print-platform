@@ -41,11 +41,15 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isDashboardRoute = pathname.startsWith("/dashboard");
   const isAdminRoute = pathname.startsWith("/admin");
+  const isCheckoutRoute = pathname.startsWith("/checkout");
 
-  if ((isDashboardRoute || isAdminRoute) && !user) {
+  if ((isDashboardRoute || isAdminRoute || isCheckoutRoute) && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("redirect", pathname);
+    if (isCheckoutRoute) {
+      loginUrl.searchParams.set("reason", "checkout_auth_required");
+    }
     return NextResponse.redirect(loginUrl);
   }
 
