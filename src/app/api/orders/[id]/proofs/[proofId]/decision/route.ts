@@ -74,6 +74,23 @@ export async function POST(
         customer_id: session.userId,
         comment,
       });
+
+      const { data: adminRoles } = await admin
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "admin");
+
+      if (adminRoles && adminRoles.length > 0) {
+        await admin.from("notifications").insert(
+          adminRoles.map((r) => ({
+            user_id: r.user_id,
+            type: "revision_requested",
+            title: `Revision Requested (${proof.order?.order_number ?? "Order"})`,
+            message: `Proof v${proof.version_number}: "${comment.slice(0, 120)}"`,
+            link: `/admin/orders/${orderId}`,
+          }))
+        );
+      }
     }
 
     await logAuditEvent({

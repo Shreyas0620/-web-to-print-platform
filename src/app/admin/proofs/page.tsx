@@ -10,7 +10,7 @@ export default async function AdminProofsPage() {
   const { data: proofs } = await admin
     .from("proofs")
     .select(
-      "*, order:orders(order_number), customer:profiles!proofs_customer_id_fkey(full_name, email)"
+      "*, order:orders(order_number), customer:profiles!proofs_customer_id_fkey(full_name, email), revision_requests:proof_revision_requests(comment, created_at)"
     )
     .order("created_at", { ascending: false })
     .limit(50);
@@ -29,6 +29,7 @@ export default async function AdminProofsPage() {
                 <th className="py-2">Customer</th>
                 <th className="py-2">Version</th>
                 <th className="py-2">Status</th>
+                <th className="py-2">Revision Message</th>
                 <th className="py-2">Created</th>
                 <th className="py-2 text-right">Action</th>
               </tr>
@@ -55,6 +56,13 @@ export default async function AdminProofsPage() {
                     >
                       {p.status}
                     </Badge>
+                  </td>
+                  <td className="py-3 max-w-xs text-xs text-[#17251F]">
+                    {(
+                      p.revision_requests as Array<{ comment: string }> | undefined
+                    )?.[0]?.comment ?? (
+                      <span className="text-[#747A75]">—</span>
+                    )}
                   </td>
                   <td className="py-3 text-xs text-[#747A75]">
                     {new Date(p.created_at).toLocaleDateString()}

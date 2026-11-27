@@ -25,7 +25,7 @@ export default async function AdminOrderDetailPage({
       customer:profiles(full_name, email, phone),
       division:divisions(name),
       items:order_items(*),
-      proofs(*),
+      proofs(*, revision_requests:proof_revision_requests(*)),
       production_files(*)
     `
     )
@@ -42,6 +42,12 @@ export default async function AdminOrderDetailPage({
     status: string;
     admin_notes: string | null;
     created_at: string;
+    revision_requests?: Array<{
+      id: string;
+      comment: string;
+      resolved: boolean;
+      created_at: string;
+    }>;
   }>).sort((a, b) => b.version_number - a.version_number);
 
   const proofApproved = proofs.some((p) => p.status === "approved");
@@ -129,12 +135,32 @@ export default async function AdminOrderDetailPage({
           {proofs.map((p) => (
             <div
               key={p.id}
-              className="flex items-center justify-between border-b border-[#E7E7E0]/60 pb-2"
+              className="space-y-2 border-b border-[#E7E7E0]/60 pb-2.5"
             >
-              <span>Proof v{p.version_number}</span>
-              <Badge tone={p.status === "approved" ? "sage" : "copper"}>
-                {p.status}
-              </Badge>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Proof v{p.version_number}</span>
+                <Badge tone={p.status === "approved" ? "sage" : "copper"}>
+                  {p.status}
+                </Badge>
+              </div>
+              {p.revision_requests && p.revision_requests.length > 0 && (
+                <div className="space-y-1.5 pl-2 border-l-2 border-[#C78952]">
+                  {p.revision_requests.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded bg-[#C78952]/10 p-2 text-xs text-[#101B19]"
+                    >
+                      <span className="font-semibold text-[#7a4b21]">
+                        Customer Revision Request:
+                      </span>{" "}
+                      {rev.comment}
+                      <span className="block mt-0.5 text-[10px] text-[#747A75]">
+                        {new Date(rev.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
           <div className="pt-2 flex justify-between font-display text-base font-bold text-[#101B19]">
