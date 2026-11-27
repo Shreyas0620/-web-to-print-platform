@@ -4,7 +4,7 @@
 -- RLS policies filter rows AFTER PostgreSQL checks table-level GRANT privileges.
 
 -- 1. Schema usage
-GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
 -- 2. Function execution for RLS helper
 GRANT EXECUTE ON FUNCTION public.is_admin(UUID) TO anon, authenticated;
@@ -53,22 +53,6 @@ TO authenticated;
 
 -- 6. Admin-only / internal tables (NO grants to anon; authenticated admins only via RLS/service_role)
 -- production_jobs, production_files, and audit_logs remain inaccessible to anon & regular customers.
-GRANT SELECT, INSERT, UPDATE, DELETE ON
-  public.divisions,
-  public.products,
-  public.product_materials,
-  public.product_pricing_rules,
-  public.product_templates,
-  public.gallery_items,
-  public.business_settings,
-  public.orders,
-  public.order_items,
-  public.order_status_history,
-  public.payments,
-  public.proofs,
-  public.production_jobs,
-  public.production_files,
-  public.invoices,
-  public.audit_logs,
-  public.contact_submissions
-TO service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
