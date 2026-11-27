@@ -19,6 +19,7 @@ import {
   Receipt,
   Settings,
   ShieldAlert,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -51,6 +52,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/analytics", label: "Business Analytics", icon: BarChart3 },
   { href: "/admin/settings", label: "Business Settings", icon: Settings },
+  { href: "/admin/profile", label: "My Profile", icon: UserCheck },
 ];
 
 export function DashboardShell({
