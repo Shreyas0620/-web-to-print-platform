@@ -4,6 +4,7 @@ Migrations are located in `supabase/migrations/`:
 - `0001_initial_schema.sql`: 28 normalized tables with UUID PKs, foreign keys, indexes, `NUMERIC(12,2)` monetary columns, and `updated_at` triggers.
 - `0002_rls_and_storage.sql`: `is_admin()` helper, `handle_new_user()` auth trigger, RLS policies on every table, and 4 storage buckets.
 - `0003_seed_data.sql`: Business settings, 6 divisions, 12 products, materials, templates, and gallery items.
+- `0004_grants_and_permissions.sql`: Explicit PostgreSQL `GRANT` privileges for `anon`, `authenticated`, and `service_role` so RLS policies evaluate without `42501 permission denied` errors.
 
 ## Entity Relationship Diagram
 

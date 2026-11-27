@@ -6,6 +6,7 @@
    - `supabase/migrations/0001_initial_schema.sql`
    - `supabase/migrations/0002_rls_and_storage.sql`
    - `supabase/migrations/0003_seed_data.sql`
+   - `supabase/migrations/0004_grants_and_permissions.sql`
 3. In **Authentication → URL Configuration**, set **Site URL** to your Vercel deployment URL and add `<APP_URL>/auth/callback` to **Redirect URLs**.
 
 ## 2. Configure Stripe (Test Mode) & Resend
