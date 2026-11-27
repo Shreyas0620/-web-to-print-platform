@@ -15,7 +15,13 @@ const DIVISIONS = [
   { name: "Laser-Cut Work", slug: "laser-cut-work" },
 ];
 
-export function SiteHeader({ isAuthenticated = false }: { isAuthenticated?: boolean }) {
+export function SiteHeader({
+  isAuthenticated = false,
+  isAdmin = false,
+}: {
+  isAuthenticated?: boolean;
+  isAdmin?: boolean;
+}) {
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -129,6 +135,15 @@ export function SiteHeader({ isAuthenticated = false }: { isAuthenticated?: bool
               </span>
             )}
           </Link>
+
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="rounded-md border border-[#C78952]/40 bg-[#C78952]/10 px-3 py-1.5 text-xs font-semibold text-[#7a4b21] hover:bg-[#C78952]/20"
+            >
+              Admin Console
+            </Link>
+          )}
 
           <Link
             href={isAuthenticated ? "/dashboard" : "/login"}

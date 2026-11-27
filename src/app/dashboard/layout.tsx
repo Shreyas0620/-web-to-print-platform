@@ -11,7 +11,11 @@ export default async function DashboardLayout({
   const session = await requireCustomerSession();
 
   return (
-    <DashboardShell mode="customer" userEmail={session.email}>
+    <DashboardShell
+      mode="customer"
+      userEmail={session.email}
+      isAdmin={session.isAdmin}
+    >
       {children}
     </DashboardShell>
   );

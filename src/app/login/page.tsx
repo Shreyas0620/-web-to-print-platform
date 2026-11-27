@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const explicitRedirect = searchParams.get("redirect");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,15 +23,29 @@ function LoginForm() {
     setError("");
     try {
       const supabase = createClient();
-      const { error: authErr } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { data: authData, error: authErr } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
       if (authErr) {
         setError(authErr.message);
         return;
       }
-      router.push(redirectTo);
+
+      let targetRoute = explicitRedirect || "/dashboard";
+      if (!explicitRedirect && authData.user) {
+        const { data: roles } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", authData.user.id);
+        const hasAdmin = roles?.some((r) => r.role === "admin");
+        if (hasAdmin) {
+          targetRoute = "/admin";
+        }
+      }
+
+      router.push(targetRoute);
       router.refresh();
     } catch {
       setError("Unable to sign in. Check Supabase configuration.");

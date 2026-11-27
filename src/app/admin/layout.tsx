@@ -11,7 +11,11 @@ export default async function AdminLayout({
   const session = await requireAdminSession();
 
   return (
-    <DashboardShell mode="admin" userEmail={session.email}>
+    <DashboardShell
+      mode="admin"
+      userEmail={session.email}
+      isAdmin={session.isAdmin}
+    >
       {children}
     </DashboardShell>
   );

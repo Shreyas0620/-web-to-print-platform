@@ -24,7 +24,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <SiteHeader isAuthenticated={Boolean(session)} />
+      <SiteHeader isAuthenticated={Boolean(session)} isAdmin={Boolean(session?.isAdmin)} />
       <main className="flex-1">
         <HeroSection />
         <DivisionsGrid divisions={divisions} />
