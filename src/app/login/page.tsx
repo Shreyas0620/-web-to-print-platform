@@ -59,6 +59,17 @@ function LoginForm() {
         return;
       }
 
+      if (authData.user) {
+        const prevCount = Number(authData.user.user_metadata?.login_count ?? 0);
+        const isFirstLogin = prevCount === 0;
+        await supabase.auth.updateUser({
+          data: {
+            login_count: prevCount + 1,
+            is_first_session: isFirstLogin,
+          },
+        });
+      }
+
       let targetRoute = explicitRedirect || "/dashboard";
       if (!explicitRedirect && authData.user) {
         const { data: roles } = await supabase

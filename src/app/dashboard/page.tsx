@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireCustomerSession } from "@/lib/auth/session";
+import { formatDashboardGreeting } from "@/lib/auth/greeting";
 import { createClient } from "@/lib/supabase/server";
 import { Card, Badge } from "@/components/ui/primitives";
 import { formatMoney } from "@/lib/pricing/engine";
@@ -38,7 +39,7 @@ export default async function CustomerDashboardPage() {
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-2xl font-bold text-[#101B19]">
-          Welcome back{session.fullName ? `, ${session.fullName}` : ""}
+          {formatDashboardGreeting(session.fullName, session.isFirstSession)}
         </h1>
         <p className="text-sm text-[#747A75]">
           Manage your active print jobs, approve proofs, and reorder saved

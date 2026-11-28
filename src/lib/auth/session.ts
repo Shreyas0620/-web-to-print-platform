@@ -9,6 +9,7 @@ export interface AuthSession {
   fullName: string;
   roles: AppRole[];
   isAdmin: boolean;
+  isFirstSession: boolean;
 }
 
 export async function getAuthenticatedSession(): Promise<AuthSession | null> {
@@ -46,6 +47,7 @@ export async function getAuthenticatedSession(): Promise<AuthSession | null> {
     fullName: profile?.full_name || "",
     roles,
     isAdmin: roles.includes("admin"),
+    isFirstSession: Boolean(user.user_metadata?.is_first_session),
   };
 }
 
