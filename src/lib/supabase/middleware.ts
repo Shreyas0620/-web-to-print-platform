@@ -42,6 +42,29 @@ export async function updateSession(request: NextRequest) {
   const isDashboardRoute = pathname.startsWith("/dashboard");
   const isAdminRoute = pathname.startsWith("/admin");
   const isCheckoutRoute = pathname.startsWith("/checkout");
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+
+  if (isAuthPage && user) {
+    const redirectParam = request.nextUrl.searchParams.get("redirect");
+    const targetUrl = request.nextUrl.clone();
+    if (redirectParam && redirectParam.startsWith("/")) {
+      targetUrl.pathname = redirectParam;
+      targetUrl.search = "";
+      return NextResponse.redirect(targetUrl);
+    }
+
+    const { data: roleRows } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .limit(1);
+
+    targetUrl.pathname =
+      roleRows && roleRows.length > 0 ? "/admin" : "/dashboard";
+    targetUrl.search = "";
+    return NextResponse.redirect(targetUrl);
+  }
 
   if ((isDashboardRoute || isAdminRoute || isCheckoutRoute) && !user) {
     const loginUrl = request.nextUrl.clone();

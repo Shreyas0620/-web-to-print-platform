@@ -76,7 +76,12 @@ export function DashboardShell({
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/login");
+    try {
+      sessionStorage.removeItem("dh_active_order_draft");
+    } catch {
+      // ignore
+    }
+    router.replace("/login");
     router.refresh();
   };
 

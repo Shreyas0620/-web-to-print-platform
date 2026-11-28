@@ -1,12 +1,13 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { SiteHeader } from "@/components/layout/site-header";
+import { loginFormSchema, mapAuthErrorMessage } from "@/lib/validation/auth";
 
 function LoginForm() {
   const router = useRouter();
@@ -15,6 +16,7 @@ function LoginForm() {
   const reason = searchParams.get("reason");
   const verifiedParam = searchParams.get("verified");
 
+  const submittingRef = useRef(false);
   const [showVerifiedAlert, setShowVerifiedAlert] = useState(
     verifiedParam === "1"
   );
@@ -23,7 +25,6 @@ function LoginForm() {
     if (verifiedParam !== "1") return;
     setShowVerifiedAlert(true);
 
-    // Clean query param so page refresh does not re-show the notification
     try {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("verified");
@@ -40,22 +41,41 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMsg, setResendMsg] = useState("");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if (submittingRef.current) return;
+
     setError("");
+    setNeedsVerification(false);
+    setResendMsg("");
+
+    const parsed = loginFormSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || "Please check your credentials.");
+      return;
+    }
+
+    submittingRef.current = true;
+    setLoading(true);
     try {
       const supabase = createClient();
       const { data: authData, error: authErr } =
         await supabase.auth.signInWithPassword({
-          email,
-          password,
+          email: parsed.data.email,
+          password: parsed.data.password,
         });
       if (authErr) {
-        setError(authErr.message);
+        if (authErr.message.toLowerCase().includes("email not confirmed")) {
+          setNeedsVerification(true);
+        }
+        setError(mapAuthErrorMessage(authErr.message));
         return;
       }
 
@@ -70,7 +90,11 @@ function LoginForm() {
         });
       }
 
-      let targetRoute = explicitRedirect || "/dashboard";
+      let targetRoute =
+        explicitRedirect && explicitRedirect.startsWith("/")
+          ? explicitRedirect
+          : "/dashboard";
+
       if (!explicitRedirect && authData.user) {
         const { data: roles } = await supabase
           .from("user_roles")
@@ -84,10 +108,39 @@ function LoginForm() {
 
       router.push(targetRoute);
       router.refresh();
-    } catch {
-      setError("Unable to sign in. Check Supabase configuration.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? mapAuthErrorMessage(err.message)
+          : "Network connection error. Please try again."
+      );
     } finally {
+      submittingRef.current = false;
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResending(true);
+    setResendMsg("");
+    try {
+      const supabase = createClient();
+      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      callbackUrl.searchParams.set("flow", "email_verification");
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo: callbackUrl.toString() },
+      });
+      setResendMsg(
+        resendErr
+          ? mapAuthErrorMessage(resendErr.message)
+          : "Verification email sent. Please check your inbox."
+      );
+    } catch {
+      setResendMsg("Could not resend verification email.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -119,14 +172,17 @@ function LoginForm() {
         </div>
       )}
 
-      <form onSubmit={handleLogin} className="mt-6 space-y-4">
+      <form onSubmit={handleLogin} noValidate className="mt-6 space-y-4">
         <div>
-          <label className="mb-1.5 block text-xs font-semibold uppercase text-[#747A75]">
+          <label
+            htmlFor="login-email"
+            className="mb-1.5 block text-xs font-semibold uppercase text-[#747A75]"
+          >
             Email
           </label>
           <Input
+            id="login-email"
             type="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
@@ -134,7 +190,10 @@ function LoginForm() {
         </div>
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="block text-xs font-semibold uppercase text-[#747A75]">
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold uppercase text-[#747A75]"
+            >
               Password
             </label>
             <Link
@@ -144,15 +203,52 @@ function LoginForm() {
               Forgot password?
             </Link>
           </div>
-          <Input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-          />
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="pr-10"
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#747A75] hover:text-[#17251F] cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
-        {error && <p className="text-xs text-red-700">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs font-medium text-red-700">
+            {error}
+          </p>
+        )}
+        {needsVerification && (
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={resending}
+              onClick={() => void handleResendVerification()}
+              className="w-full"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              {resending ? "Sending..." : "Resend Verification Email"}
+            </Button>
+            {resendMsg && (
+              <p className="text-xs text-[#658B73]">{resendMsg}</p>
+            )}
+          </div>
+        )}
         <Button type="submit" disabled={loading} className="w-full">
           {loading ? "Signing in..." : "Sign In"}
         </Button>
@@ -182,7 +278,9 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F7F6F2]">
       <SiteHeader />
       <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <Suspense fallback={<div className="text-sm text-[#747A75]">Loading...</div>}>
+        <Suspense
+          fallback={<div className="text-sm text-[#747A75]">Loading...</div>}
+        >
           <LoginForm />
         </Suspense>
       </main>
